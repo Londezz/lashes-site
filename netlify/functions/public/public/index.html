@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Наращивание ресниц — онлайн-запись</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <h1>Наращивание ресниц</h1>
+    <p>Выразительный взгляд без туши.<br>Запишитесь онлайн за минуту.</p>
+    <a class="btn" href="#book">Записаться</a>
+  </div>
+  <h2>Услуги</h2>
+  <div id="list"></div>
+  <h2 id="book">Онлайн-запись</h2>
+  <div class="form">
+    <label for="name">Ваше имя</label>
+    <input id="name" autocomplete="name" placeholder="Анна">
+    <label for="phone">Телефон</label>
+    <input id="phone" type="tel" autocomplete="tel" placeholder="+7 900 000-00-00">
+    <label for="service">Услуга</label>
+    <select id="service"></select>
+    <label for="date">Дата</label>
+    <input id="date" type="date">
+    <label>Время</label>
+    <div class="slots" id="slots"></div>
+    <div class="err" id="err"></div>
+    <button class="btn" id="send" type="button">Отправить заявку</button>
+    <div class="note">Заявка уходит мастеру в WhatsApp, и она подтвердит запись.</div>
+  </div>
+  <footer>Ждём вас ✨</footer>
+</div>
+<script>
+var WHATSAPP = "79639076025";
+var services = [
+  {name:"Наращивание ресниц", desc:"Классическое наращивание", price:500, on:true},
+  {name:"Снятие", desc:"Бережное удаление", price:300, on:true}
+];
+var chosen = "";
+var list = document.getElementById("list"), sel = document.getElementById("service");
+function el(tag, cls, text){ var e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e; }
+function render(){
+  list.textContent = ""; sel.textContent = "";
+  services.forEach(function(s){
+    var c = el("div", "card" + (s.on ? "" : " off"));
+    var l = el("div"); l.appendChild(el("b", null, s.name));
+    l.appendChild(el("span", null, s.on ? s.desc : "Сейчас недоступно"));
+    c.appendChild(l); c.appendChild(el("div", "price", s.price + " ₽"));
+    list.appendChild(c);
+    if(s.on){ var o = el("option", null, s.name); o.value = s.name; sel.appendChild(o); }
+  });
+}
+render();
+fetch("/api/services", {cache:"no-store"}).then(function(r){ return r.json(); })
+  .then(function(d){ if(d && Array.isArray(d.services)){ services = d.services; render(); } })
+  .catch(function(){});
+
+var box = document.getElementById("slots");
+["10:00","12:00","14:00","16:00","18:00"].forEach(function(t){
+  var b = el("button", "slot", t); b.type = "button";
+  b.onclick = function(){
+    chosen = t;
+    Array.prototype.forEach.call(box.children, function(x){ x.classList.toggle("on", x === b); });
+  };
+  box.appendChild(b);
+});
+var d = document.getElementById("date"), now = new Date();
+d.min = now.getFullYear() + "-" + String(now.getMonth()+1).padStart(2,"0") + "-" + String(now.getDate()).padStart(2,"0");
+document.getElementById("send").onclick = function(){
+  var n = document.getElementById("name").value.trim(), p = document.getElementById("phone").value.trim(), e = document.getElementById("err");
+  if(!n || !p || !d.value || !chosen || !sel.value){
+    e.textContent = "Заполните имя, телефон, услугу, дату и время."; e.style.display = "block"; return;
+  }
+  e.style.display = "none";
+  var msg = "Здравствуйте! Хочу записаться.\nУслуга: " + sel.value + "\nДата: " + d.value.split("-").reverse().join(".") + " в " + chosen + "\nИмя: " + n + "\nТелефон: " + p;
+  window.open("https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent(msg), "_blank");
+};
+</script>
+</body>
+</html>
