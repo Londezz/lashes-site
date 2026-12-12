@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Управление услугами</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="wrap">
+  <h1 style="margin-top:24px">Управление услугами</h1>
+  <div id="login">
+    <label for="pw">Пароль</label>
+    <input id="pw" type="password" autocomplete="current-password">
+    <div class="err" id="lerr">Неверный пароль</div>
+    <div class="actions"><button class="btn" id="go" type="button">Войти</button></div>
+  </div>
+  <div id="editor" style="display:none">
+    <div id="list" style="margin-top:20px"></div>
+    <div class="actions">
+      <button class="btn ghost" id="add" type="button">+ Услуга</button>
+      <button class="btn" id="save" type="button">Сохранить</button>
+    </div>
+    <div class="ok" id="ok">Сохранено ✓ Сайт уже обновился.</div>
+    <div class="err" id="serr"></div>
+  </div>
+</div>
+<script>
+var pass = sessionStorage.getItem("pw") || "", services = [];
+var list = document.getElementById("list");
+function el(tag, cls, text){ var e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e; }
+function post(body){
+  body.password = pass;
+  return fetch("/api/services", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+}
+function render(){
+  list.textContent = "";
+  services.forEach(function(s, i){
+    var c = el("div", "card ed");
+    var n = el("input"); n.value = s.name; n.placeholder = "Название"; n.oninput = function(){ s.name = n.value; };
+    var d = el("input"); d.value = s.desc; d.placeholder = "Описание"; d.oninput = function(){ s.desc = d.value; };
+    var p = el("input"); p.type = "number"; p.value = s.price; p.placeholder = "Цена, ₽"; p.oninput = function(){ s.price = Number(p.value) || 0; };
+    var row = el("div", "row");
+    var lb = el("label"), cb = el("input"); cb.type = "checkbox"; cb.checked = s.on; cb.onchange = function(){ s.on = cb.checked; };
+    lb.appendChild(cb); lb.appendChild(document.createTextNode(" Доступно для записи"));
+    var x = el("button", "del", "Удалить"); x.type = "button"; x.onclick = function(){ services.splice(i, 1); render(); };
+    row.appendChild(lb); row.appendChild(x);
+    [n, d, p, row].forEach(function(k){ c.appendChild(k); });
+    list.appendChild(c);
+  });
+}
+async function enter(){
+  var r = await post({check:true});
+  if(!r.ok){ document.getElementById("lerr").style.display = "block"; return; }
+  sessionStorage.setItem("pw", pass);
+  var data = await (await fetch("/api/services", {cache:"no-store"})).json();
+  services = data.services || [];
+  document.getElementById("login").style.display = "none";
+  document.getElementById("editor").style.display = "block";
+  render();
+}
+document.getElementById("go").onclick = function(){ pass = document.getElementById("pw").value; enter(); };
+document.getElementById("add").onclick = function(){ services.push({name:"Новая услуга", desc:"", price:500, on:true}); render(); };
+document.getElementById("save").onclick = async function(){
+  var ok = document.getElementById("ok"), er = document.getElementById("serr");
+  ok.style.display = er.style.display = "none";
+  try{
+    var r = await post({services:services});
+    if(r.ok) ok.style.display = "block";
+    else { er.textContent = "Не удалось сохранить (код " + r.status + ")."; er.style.display = "block"; }
+  }catch(e){ er.textContent = "Нет связи, попробуйте ещё раз."; er.style.display = "block"; }
+};
+if(pass){ enter(); }
+</script>
+</body>
+</html>
